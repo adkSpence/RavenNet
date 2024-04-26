@@ -1,11 +1,24 @@
 import numpy as np
 
-from base import BaseRegressor, BaseClassifier
+from src.base import BaseRegressor, BaseClassifier
 
 
 class LinearRegressor(BaseRegressor):
     def __init__(self):
-        self.weights_ = None
+        self.weights = None
+
+    def fit(self, train_feats: np.ndarray, train_targets: np.ndarray):
+        # Add a column of ones to train_feats to find the intercept
+        train_feats_intercepts = np.c_[np.ones((train_feats.shape[0], 1)), train_feats]
+        # Compute the weights using the Normal Equation
+        self.weights = np.linalg.inv(train_feats_intercepts.T @ train_feats_intercepts) @ train_feats_intercepts.T @ train_targets
+        return self
+
+    def predict(self, input_feats: np.ndarray):
+        # Prepare the input features matrix, matching the model structure as well
+        X_b = np.c_[np.ones((input_feats.shape[0], 1)), input_feats]
+        # Predict using the learned weights
+        return X_b @ self.weights
 
 
 class SGDRegression(BaseRegressor):
