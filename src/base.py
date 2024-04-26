@@ -4,62 +4,76 @@ import numpy as np
 
 class BaseEstimator:
     @abstractmethod
-    def fit(self, X: np.array, y: np.array):
+    def fit(self, train_feats: np.ndarray, train_targets: np.ndarray):
         """
-        :param X: numpy array of shape (N, d) with N being the number of samples and d being the number of feature dimensions
-        :param y: numpy array of shape (N, 1) with N being the number of samples as in the provided features and 1 being the number of target dimensions
-        :return:
+        Fit the estimator to the training data.
+
+        Parameters:
+        train_feats (np.ndarray): Training features, shape (N, d) -> N: observations, d: attributes
+        train_targets (np.ndarray): Training target values, shape (N, 1) -> N: observations, 1: targets
+
+        Returns:
+        None
         """
-        raise NotImplementedError
+        raise NotImplementedError("Subclasses must implement this method.")
 
 
 class BaseTransformer(BaseEstimator):
     @abstractmethod
-    def transform(self, X: np.array) -> np.array:
+    def transform(self, train_feats: np.array) -> np.array:
         """
-        :param X: numpy array of shape (N, d) with N being the number of samples and d being the number of feature dimensions
-        :return: numpy array of shape (N, d') with N being the number of samples and d' being the number of feature dimensions after transformation
+        :param train_feats: numpy array of shape (N, d) with N being the number of samples and d being the number of feature dimensions
+        :return: numpy array of shape (N, d) with N being the number of samples and d being the number of feature dimensions after transformation
         """
         raise NotImplementedError
 
 
 class BaseClassifier(BaseEstimator):
     @abstractmethod
-    def predict(self, X: np.ndarray) -> np.ndarray:
+    def predict(self, input_feats: np.ndarray) -> np.ndarray:
         """
-        :param X: np array of shape (N, d)
+        :param input_feats: np array of shape (N, d)
         :return:
         """
         raise NotImplementedError
 
-    def score(self, X:np.ndarray, y:np.ndarray) -> float:
+    def score(self, train_feats: np.ndarray, train_targets: np.ndarray) -> float:
         """
-        :param X: numpy array of shape (N, d) with N being the number of samples and d being the number of feature dimensions
-        :param y: numpy array of shape (N, 1) with N being the number of samples as in the provided features and 1 being the number of target dimensions
+        :param train_feats: numpy array of shape (N, d) with N being the number of samples and d being the number of feature dimensions
+        :param train_targets: numpy array of shape (N, 1) with N being the number of samples as in the provided features and 1 being the number of target dimensions
         :return: accuracy
         """
-        y_pred = self.predict(X)
-        return float(np.mean(y_pred == y))
+        predictions = self.predict(train_feats)
+        return float(np.mean(predictions == train_targets))
 
 
 class BaseRegressor(BaseEstimator):
     @abstractmethod
-    def predict(self, X: np.ndarray):
+    def predict(self, input_feats: np.ndarray) -> np.ndarray:
         """
-        :param X: np array of shape (N, d)
-        :return:
-        """
-        raise NotImplementedError
+        Predict target values using the trained model.
 
-    def score(self, X: np.ndarray, y:np.ndarray) -> float:
-        """
-        :param X: numpy array of shape (N, d) with N being the number of samples and d being the number of feature dimensions
-        :param y: numpy array of shape (N, 1) with N being the number of samples as in the provided features and 1 being the number of target dimensions
-        :return: R2 score
-        """
-        y_pred = self.predict(X)
+        Parameters:
+        input_feats (np.ndarray): Input features, shape (N, d)
 
-        ss_res = np.sum((y - y_pred) ** 2)
-        ss_tot = np.sum((y - np.mean(y)) ** 2)
+        Returns:
+        np.ndarray: Predicted values, shape (N, 1)
+        """
+        raise NotImplementedError("Subclasses must implement this method.")
 
-        return 1 - (ss_res / ss_tot)
+    def score(self, input_feats: np.ndarray, input_targets: np.ndarray) -> float:
+        """
+        Measures model performance by calculating the R-squared score
+
+        Parameters:
+        input_feats (np.ndarray): Input features, shape (N, d)
+        input_targets (np.ndarray): True target values, shape (N, 1)
+
+        Returns:
+        float: The R-squared score.
+        """
+        input_predictions = self.predict(input_feats)
+        ss_residuals = np.sum((input_targets - input_predictions) ** 2)     # Quantifies the variance in the dependent variable
+        ss_totals = np.sum((input_targets - np.mean(input_targets)) ** 2)   # Used to normalize the residual variance in the calculation of R-squared
+
+        return 1 - (ss_residuals / ss_totals)
