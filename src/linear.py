@@ -29,12 +29,12 @@ class SGDRegression(BaseRegressor):
         self.n_iterations = n_iterations
         self.batch_size = batch_size
         self.bias = bias
-        self.weights_ = None
+        self.weights = None
 
     def fit(self, input_feats, targets):
         n_samples, n_features = input_feats.shape
         # Initializing weights
-        self.weights_ = np.random.randn(n_features + (1 if self.bias else 0))
+        self.weights = np.random.randn(n_features + (1 if self.bias else 0))
         # Add bias term if necessary
         if self.bias:
             input_feats = np.c_[np.ones((n_samples, 1)), input_feats]
@@ -43,18 +43,18 @@ class SGDRegression(BaseRegressor):
             for i in range(0, n_samples, self.batch_size):
                 end_i = i + self.batch_size
                 input_ith_term = input_feats[i:end_i]
-                target_ith_term = input_feats[i:end_i]
-                output = input_ith_term.dot(self.weights_)
+                target_ith_term = targets[i:end_i]
+                output = input_ith_term.dot(self.weights)
                 errors = output - target_ith_term
                 gradients = input_ith_term.T.dot(errors) / self.batch_size
-                self.weights_ -= self.eta * gradients
+                self.weights -= self.eta * gradients
 
         return self
 
     def predict(self, input_feats):
         if self.bias:
             input_feats = np.c_[np.ones((input_feats.shape[0], 1)), input_feats]
-        return input_feats.dot(self.weights_)
+        return input_feats.dot(self.weights)
 
 
 class LogisticRegression(BaseClassifier):
