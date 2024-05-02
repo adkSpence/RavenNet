@@ -35,7 +35,7 @@ class BaseClassifier(BaseEstimator):
         :param input_feats: np array of shape (N, d)
         :return:
         """
-        raise NotImplementedError
+        raise NotImplementedError("Subclasses must implement this method.")
 
     def score(self, train_feats: np.ndarray, train_targets: np.ndarray) -> float:
         """
@@ -61,19 +61,26 @@ class BaseRegressor(BaseEstimator):
         """
         raise NotImplementedError("Subclasses must implement this method.")
 
-    def score(self, input_feats: np.ndarray, input_targets: np.ndarray) -> float:
+    def score(self, test_feats: np.ndarray, test_targets: np.ndarray, method='r_squared') -> float:
         """
         Measures model performance by calculating the R-squared score
 
         Parameters:
-        input_feats (np.ndarray): Input features, shape (N, d)
-        input_targets (np.ndarray): True target values, shape (N, 1)
+        test_feats (np.ndarray): Input features of Testing Data, shape (N, d)
+        test_targets (np.ndarray): True target values, shape (N, 1)
 
         Returns:
         float: The R-squared score.
         """
-        input_predictions = self.predict(input_feats)
-        ss_residuals = np.sum((input_targets - input_predictions) ** 2)     # Quantifies the variance in the dependent variable
-        ss_totals = np.sum((input_targets - np.mean(input_targets)) ** 2)   # Used to normalize the residual variance in the calculation of R-squared
+        scoring = 0.0
+        input_predictions = self.predict(test_feats)
 
-        return 1 - (ss_residuals / ss_totals)
+        if method == 'r_squared':
+            ss_residuals = np.sum((test_targets - input_predictions) ** 2)     # Quantifies the variance in the dependent variable
+            ss_totals = np.sum((test_targets - np.mean(test_targets)) ** 2)   # Used to normalize the residual variance in the calculation of R-squared
+            scoring = 1 - (ss_residuals / ss_totals)
+
+        elif method == 'mse':
+            scoring = np.mean((test_targets - input_predictions) ** 2)
+
+        return scoring
