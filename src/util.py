@@ -68,3 +68,25 @@ def make_regression(n_samples: int = 2000, random_state: Optional[int] = None) -
     performances = normalize(performances)
     data = pd.DataFrame([noisy_training_time], columns=["training_time"])
     return data, performances
+
+
+# ------------------------------------------- Optimizations: Might have to restructure later --------------------------- #
+def stochastic_gradient_descent(input_feats: np.ndarray, targets: np.ndarray, epochs=1000, learning_rate=0.01):
+    n_observations, n_features = input_feats.shape
+    input_intercept = np.c_[np.ones((n_observations, 1)), input_feats]
+
+    weights = np.random.randn(n_features + 1)
+
+    for epoch in range(epochs):
+        for i in range(n_observations):
+            random_index = np.random.randint(n_observations)
+            input_ith_term = input_intercept[random_index: random_index + 1]
+            target_ith_term = targets[random_index: random_index + 1]
+
+            prediction = input_ith_term.dot(weights)
+            error = prediction - target_ith_term
+
+            gradients = 2 * input_ith_term.T.dot(error)
+            weights -= learning_rate * gradients
+
+    return weights
