@@ -62,9 +62,108 @@ class LogisticRegression(BaseClassifier):
     Logistic Regression.
     """
 
-    def __init__(self, lr: float = 1e-3, epochs: int = 100):
+    def __init__(self, lr: float = 1e-3, epochs: int = 100, threshold: float = 0.5):
         self.lr = lr
         self.epochs = epochs
         self.w_ = np.array([])
-        self.w_history_ = np.array([])
+        self.w_history_ = []
         self.w_0_ = 0
+        self.threshold = threshold
+
+    def fit(self, input_feats: np.ndarray, targets: np.ndarray):
+        """
+        Fit the Logistic Regression model using Gradient Descent
+        """
+
+        n_samples, n_features = input_feats.shape
+        self.w_ = np.zeros(n_features)
+
+        for epoch in range(self.epochs):
+            predictions = self.compute_proba(input_feats)
+
+            # Compute gradients w.r.t the weights
+            grad = np.dot(input_feats.T, (predictions - targets)) / n_samples
+
+            # Compute gradients w.r.t to bias
+            grad_bias = np.sum(predictions - targets) / n_samples
+
+            # Update weights and bias
+            self.w_ -= self.lr * grad
+            self.w_0_ -= self.lr * grad_bias
+
+            # Save history for plotting
+            if epoch % 10 == 0:
+                loss = -np.mean(targets * np.log(predictions) + (1 - targets) * np.log(1 - predictions))
+                print(f"Epoch {epoch}, Loss: {loss}, First Gradient: {grad[0]}")
+
+                self.w_history_.append(self.w_.copy())
+
+        self.w_history_ = np.array(self.w_history_)
+
+    @staticmethod
+    def sigmoid(z):
+        """
+        Transform linear output into sigmoid function.
+        Args:
+            z: Linear combination of input features
+
+        Returns:
+
+        """
+        return 1 / (1 + np.exp(-z))
+
+    def compute_proba(self, input_feats):
+        """
+        Predict probability estimates for given input features.
+        Args:
+            input_feats: Input features
+
+        Returns: Probability estimates
+
+        """
+        z = np.dot(input_feats, self.w_) + self.w_0_
+        return self.sigmoid(z)
+
+    def predict(self, input_feats):
+        """
+        Predict class for given input features.
+        Args:
+            input_feats: Input features from dataset
+
+        Returns: Predicted class for given input features. (int)
+
+        """
+
+        probability = self.compute_proba(input_feats)
+        return (probability >= self.threshold).astype(int)
+
+
+class MultiClassLogisticRegression(BaseClassifier):
+
+    """
+    Multi-class Logistic Regression using the One-vs-Rest approach.
+    """
+    def __init__(self, lr=1e-3, epochs=100, threshold=0.5):
+        self.lr = lr
+        self.epochs = epochs
+        self.threshold = threshold
+        self.classifiers = []
+        self.classes_ = None
+
+    def fit(self, input_feats, targets):
+        self.classes_ = np.unique(targets)
+
+        for cls in self.classes_:
+            # Create a binary target where the current class is positive (1) and all others are negative (0)
+            binary_target = (targets == cls).astype(int)
+
+            # Train a logistic regression model for each binary target
+            clf = LogisticRegression(lr=self.lr, epochs=self.epochs, threshold=self.threshold)
+            clf.fit(input_feats, binary_target)
+            self.classifiers.append(clf)
+
+    def predict(self, input_feats):
+        # Collect the probability scores from each classifier
+        probs = np.array([clf.compute_proba(input_feats) for clf in self.classifiers]).T
+        # Select the class with the highest probability for each sample
+        return self.classes_[np.argmax(probs, axis=1)]
