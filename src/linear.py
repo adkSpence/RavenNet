@@ -57,7 +57,7 @@ class SGDRegression(BaseRegressor):
         return input_feats.dot(self.weights)
 
 
-class LogisticRegression(BaseClassifier):
+class LogisticRegressor(BaseClassifier):
     """
     Logistic Regression.
     """
