@@ -158,7 +158,7 @@ class MultiClassLogisticRegression(BaseClassifier):
             binary_target = (targets == cls).astype(int)
 
             # Train a logistic regression model for each binary target
-            clf = LogisticRegression(lr=self.lr, epochs=self.epochs, threshold=self.threshold)
+            clf = LogisticRegressor(lr=self.lr, epochs=self.epochs, threshold=self.threshold)
             clf.fit(input_feats, binary_target)
             self.classifiers.append(clf)
 
