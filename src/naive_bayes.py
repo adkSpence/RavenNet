@@ -1,18 +1,15 @@
+from collections import defaultdict
+
 import numpy as np
 
-from base import BaseClassifier
+from src.base import BaseClassifier
 
 
 class MultinomialNaiveBayes(BaseClassifier):
     """
      Multinomial Naive Bayes
 
-     Parameters
-     -----------
-     :param x               : np array
-                            input training points, size N:D
-     :param y               : np array
-                            target/expected values
+
      :param data_info       : dict
                             0: data label/ y (exptected value)
                             doc_count : number of document that belongs to label 0
@@ -54,15 +51,60 @@ class MultinomialNaiveBayes(BaseClassifier):
      """
 
     def __init__(self, alpha: float = 1.0):
-        self.x = []
-        self.y = []
-        self.data_info = None
-        self.total_document_count = None
-        self.vocabulary = {}
+        self.alpha = alpha
         self.priors = {}
         self.conditionals = {}
-        self.alpha = alpha
 
+    def fit(self, input_feats, target_vals):
+        """
+
+                Parameters
+                 -----------
+                 :param input_feats              : np array
+                                        input training points, size N:D
+                 :param target_vals               : np array
+                                        target/expected values
+
+                Returns: Prior and Conditional probabilities
+
+                """
+
+        # Number of documents
+        n_docs = input_feats.shape[0]  # Use shape[0] to get the number of rows (documents)
+
+        # Vocabulary size
+        vocabulary_size = input_feats.shape[1]  # Use shape[1] to get the number of columns (terms)
+
+        # Calculate class priors
+        label_counts = np.bincount(target_vals)
+        self.priors = {label: np.log(count / n_docs) for label, count in enumerate(label_counts) if count > 0}
+
+        # Calculate term frequencies and conditional probabilities
+        self.conditionals = {}
+        for label in np.unique(target_vals):
+            # Create a submatrix for documents of this class
+            class_submatrix = input_feats[target_vals == label]
+
+            # Sum term frequencies across all documents of this class
+            term_frequencies = class_submatrix.sum(axis=0)
+            term_frequencies = np.squeeze(
+                np.asarray(term_frequencies))  # Convert from sparse matrix format to a dense array
+
+            # Smoothed counts
+            smoothed_term_freq = term_frequencies + self.alpha
+
+            # Total counts including smoothing
+            total_smoothed_terms = np.sum(smoothed_term_freq) + self.alpha * vocabulary_size
+
+            # Log probabilities of terms given the class
+            self.conditionals[label] = np.log(smoothed_term_freq) - np.log(total_smoothed_terms)
+
+    def predict(self, _input_feats):
+        # Log probability of each class
+        log_probs = np.array(
+            [self.priors[class_label] + _input_feats.dot(self.conditionals[class_label].T) for class_label in self.priors])
+        # Return the class with the highest probability
+        return np.argmax(log_probs, axis=0)
 
 
 
