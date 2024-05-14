@@ -1,5 +1,6 @@
 import re
 import codecs
+from scipy.sparse import csr_matrix
 
 
 def tokenize(text):
@@ -35,15 +36,28 @@ def build_vocabulary(documents, min_occurrence=3):
 
 
 def vectorize(document, vocabulary):
-    word_counts = {word: 0 for word in vocabulary}
+    word_index = {word: idx for idx, word in enumerate(vocabulary)}
+    rows, cols, data = [], [], []
     words = tokenize(document)
-
     for word in words:
-        if word in word_counts:
-            word_counts[word] += 1
+        if word in word_index:
+            idx = word_index[word]
+            rows.append(0)  # Process one doc at a time
+            cols.append(idx)
+            data.append(1)  # Use 1 here to increment the count later in csr_matrix creation
 
-    return [word_counts[word] for word in vocabulary]
+    # Create a sparse matrix for the document
+    return csr_matrix((data, (rows, cols)), shape=(1, len(vocabulary)), dtype=int)
 
 
 def build_doc_term_matrix(documents, vocabulary):
-    return [vectorize(doc, vocabulary) for doc in documents]
+    rows, cols, data = [], [], []
+    for idx, doc in enumerate(documents):
+        doc_vector = vectorize(doc, vocabulary)
+        # Append data from the document vector to the lists
+        rows.extend([idx] * len(doc_vector.data))
+        cols.extend(doc_vector.indices)
+        data.extend(doc_vector.data)
+
+    # Create a full sparse matrix for all documents
+    return csr_matrix((data, (rows, cols)), shape=(len(documents), len(vocabulary)), dtype=int)
