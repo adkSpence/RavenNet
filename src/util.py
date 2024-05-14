@@ -2,6 +2,7 @@ from typing import Optional, Tuple
 
 import numpy as np
 import pandas as pd
+from pathlib import Path
 
 
 def train_test_split(X: np.ndarray, y: np.ndarray, test_size: float = 0.2, random_state: Optional[int] = None) -> Tuple[
@@ -90,3 +91,27 @@ def stochastic_gradient_descent(input_feats: np.ndarray, targets: np.ndarray, ep
             weights -= learning_rate * gradients
 
     return weights
+
+
+# Util function for traversing directories
+def load_data_folders(base_path):
+    base_path = Path(base_path)
+    data = []
+    labels = []
+    categories = []
+
+    print(f"Base path: {base_path}")
+
+    # List each directory in the base path
+    for category in base_path.iterdir():
+        if category.is_dir():
+            categories.append(category.name)
+            for file_path in category.iterdir():
+                if file_path.is_file():
+                    try:
+                        with file_path.open('r', encoding='latin1') as file:
+                            data.append(file.read())
+                            labels.append(category.name)
+                    except IOError as e:
+                        print(f"Error reading file {file_path}: {e}")
+    return data, labels, categories
