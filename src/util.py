@@ -5,22 +5,24 @@ import pandas as pd
 from pathlib import Path
 
 
-def train_test_split(X: np.ndarray, y: np.ndarray, test_size: float = 0.2, random_state: Optional[int] = None) -> Tuple[
-    np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+def train_test_split(input_feats: pd.DataFrame, targets: pd.DataFrame, test_size: float = 0.2,
+                     random_state: Optional[int] = None) -> Tuple[pd.DataFrame, pd.DataFrame, np.ndarray, np.ndarray]:
     """
     Split data into train and test sets.
 
-    :param X:
-    :param y:
+    :param input_feats:
+    :param targets:
     :param test_size:
     :param random_state:
     :return:
     """
     rng = np.random.RandomState(random_state)
-    indices = rng.permutation(np.arange(X.shape[0]))
-    test_size = int(X.shape[0] * test_size)
-    test_ind, train_ind = indices[:test_size], indices[test_size:]
-    return X[train_ind], X[test_ind], y[train_ind], y[test_ind]
+    indices = rng.permutation(input_feats.index)
+    test_size = int(test_size * input_feats.shape[0])
+    test_indices, train_indices = indices[:test_size], indices[test_size:]
+
+    return input_feats.loc[train_indices], input_feats.loc[test_indices], targets.loc[train_indices], targets.loc[
+        test_indices]
 
 
 #TODO test this
