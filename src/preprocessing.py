@@ -1,6 +1,7 @@
 import re
 import codecs
-from scipy.sparse import csr_matrix
+from scipy.sparse import csr_matrix, vstack
+import os
 
 
 def tokenize(text):
@@ -17,20 +18,21 @@ def tokenize_doc(documents):
         return tokenize(body)
 
 
-def build_vocabulary(documents, min_occurrence=3):
+def build_vocabulary(documents):
+    vocabulary = set()
 
-    # Changing implementation to account for memory efficiency: Filter based on Frequency
-    word_count = {}
     for doc in documents:
-        words = tokenize(doc)
-        for word in words:
-            if word in word_count:
-                word_count[word] += 1
-            else:
-                word_count[word] = 1
+        # Check if the document is a path to a file
+        if os.path.isfile(doc):
 
-    # Filter words to remove those that occur less than the min_occurrence threshold
-    vocabulary = [word for word, count in word_count.items() if count >= min_occurrence]
+            with open(doc, 'r', encoding='latin1') as file:
+                text = file.read()
+
+        else:
+            text = doc
+
+        words = tokenize(text)
+        vocabulary.update(words)
 
     return sorted(vocabulary)
 
@@ -50,14 +52,52 @@ def vectorize(document, vocabulary):
     return csr_matrix((data, (rows, cols)), shape=(1, len(vocabulary)), dtype=int)
 
 
-def build_doc_term_matrix(documents, vocabulary):
-    rows, cols, data = [], [], []
-    for idx, doc in enumerate(documents):
-        doc_vector = vectorize(doc, vocabulary)
-        # Append data from the document vector to the lists
-        rows.extend([idx] * len(doc_vector.data))
-        cols.extend(doc_vector.indices)
-        data.extend(doc_vector.data)
+def read_batch_docs(documents, batch_size=100):
+    """Generator function to read documents in batches from a directory"""
+    for i in range(0, len(documents), batch_size):
+        yield documents[i:i + batch_size]
 
-    # Create a full sparse matrix for all documents
-    return csr_matrix((data, (rows, cols)), shape=(len(documents), len(vocabulary)), dtype=int)
+
+def build_dtm_incremental(doc_batches, vocabulary):
+    vocab_idx = {word: i for i, word in enumerate(vocabulary)}
+    dtm = csr_matrix((0, len(vocabulary)))
+
+    for batch in doc_batches:
+        batch_rows, batch_cols, batch_data = [], [], []
+
+        for doc_idx, doc in enumerate(batch):
+            words = tokenize(doc)
+
+            for word in words:
+                if word in vocab_idx:
+                    batch_rows.append(doc_idx)
+                    batch_cols.append(vocab_idx[word])
+                    batch_data.append(1)
+
+        batch_dtm = csr_matrix((batch_data, (batch_rows, batch_cols)), shape=(len(batch), len(vocabulary)))
+
+        dtm = vstack([dtm, batch_dtm])
+
+    return dtm
+
+
+def build_complete_dtm(docs, vocabulary):
+    doc_batches = read_batch_docs(docs)
+    dtm = csr_matrix((0, len(vocabulary)))
+
+    for batch in doc_batches:
+        batch_dtm = build_dtm_incremental([batch], vocabulary)
+        dtm = vstack([dtm, batch_dtm])
+
+    return dtm
+
+
+def create_label_encoder(labels):
+    """ Create a dictionary that maps each unique label to an integer. """
+    label_to_int = {label: idx for idx, label in enumerate(set(labels))}
+    return label_to_int
+
+
+def encode_labels(labels, encoder):
+    """ Convert a list of labels to integers using the provided encoder. """
+    return [encoder[label] for label in labels]
