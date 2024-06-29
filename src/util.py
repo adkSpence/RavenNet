@@ -1,28 +1,46 @@
-from typing import Optional, Tuple
+from typing import Optional, Tuple, Union
 
 import numpy as np
 import pandas as pd
 from pathlib import Path
 
 
-def train_test_split(input_feats: pd.DataFrame, targets: pd.DataFrame, test_size: float = 0.2,
-                     random_state: Optional[int] = None) -> Tuple[pd.DataFrame, pd.DataFrame, np.ndarray, np.ndarray]:
+# Make train test compatible with Dataframes/Numpy Arrays
+def train_test_split(input_feats: Union[pd.DataFrame, np.ndarray],
+                     targets: Union[pd.DataFrame, np.ndarray],
+                     test_size: float = 0.2,
+                     random_state: Optional[int] = None) -> Tuple[
+    Union[pd.DataFrame, np.ndarray], Union[pd.DataFrame, np.ndarray], Union[pd.DataFrame, np.ndarray], Union[
+        pd.DataFrame, np.ndarray]]:
     """
     Split data into train and test sets.
 
-    :param input_feats:
-    :param targets:
-    :param test_size:
-    :param random_state:
-    :return:
+    :param input_feats: Input features, can be a pandas DataFrame or a NumPy array.
+    :param targets: Targets, can be a pandas DataFrame or a NumPy array.
+    :param test_size: Proportion of the dataset to include in the test split.
+    :param random_state: Seed used by the random number generator.
+    :return: Tuple containing train features, test features, train targets, and test targets.
     """
     rng = np.random.RandomState(random_state)
-    indices = rng.permutation(input_feats.index)
-    test_size = int(test_size * input_feats.shape[0])
-    test_indices, train_indices = indices[:test_size], indices[test_size:]
 
-    return input_feats.loc[train_indices], input_feats.loc[test_indices], targets.loc[train_indices], targets.loc[
-        test_indices]
+    if isinstance(input_feats, pd.DataFrame):
+        indices = rng.permutation(input_feats.index)
+        test_size_count = int(test_size * input_feats.shape[0])
+        test_indices, train_indices = indices[:test_size_count], indices[test_size_count:]
+
+        return (input_feats.loc[train_indices], input_feats.loc[test_indices],
+                targets.loc[train_indices], targets.loc[test_indices])
+
+    elif isinstance(input_feats, np.ndarray):
+        indices = rng.permutation(input_feats.shape[0])
+        test_size_count = int(test_size * input_feats.shape[0])
+        test_indices, train_indices = indices[:test_size_count], indices[test_size_count:]
+
+        return (input_feats[train_indices], input_feats[test_indices],
+                targets[train_indices], targets[test_indices])
+
+    else:
+        raise ValueError("input_feats and targets must be either pandas DataFrame or NumPy array.")
 
 
 #TODO test this
