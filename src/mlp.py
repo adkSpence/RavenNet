@@ -7,7 +7,7 @@ from typing import Optional
 
 import numpy as np
 
-from base import BaseRegressor
+from src.base import BaseRegressor, BaseClassifier
 
 
 class ModularLinearLayer:
@@ -35,22 +35,26 @@ class ModularLinearLayer:
         self.bias_ = rng.uniform(-scale, scale, out_features)
         self._prev_input = None
 
-    def __call__(self, X: np.array) -> np.array:
+    def __call__(self, input_feats: np.array) -> np.array:
         """
         Forward pass of the layer
         Parameters
         ----------
-        X : np.array
+        input_feats : np array
             Input to the layer of shape (batch_size, in_features)
 
         Returns
         -------
-        np.array
+        np array
             Output of the layer of shape (batch_size, out_features)
 
         """
-        self._prev_input = X.dot(self.weight_) + self.bias_
-        return self._prev_input
+        self._prev_input = input_feats  # Store the input to the layer
+        output = input_feats.dot(self.weight_) + self.bias_
+
+        print(f'Forward Pass: Output Shape: {output.shape}, Output: {output[:5]}')  # Debug statement
+
+        return output
 
     def backward(self, upstream_grad: np.ndarray, alpha: Optional[float] = None) -> np.ndarray:
         """
@@ -69,7 +73,25 @@ class ModularLinearLayer:
 
         """
         # TODO Implement backward pass
-        raise NotImplementedError
+        print(f'Backward Pass: Upstream Grad Shape: {upstream_grad.shape}')
+        print(f'Backward Pass: Prev Input Shape: {self._prev_input.shape}')
+
+        self._weight_grad = self._prev_input.T.dot(upstream_grad) + (alpha * self.weight_ if alpha else 0)
+        self._bias_grad = upstream_grad.sum(axis=0)
+
+        print(f'Backward Pass: Weight Grad Shape: {self._weight_grad.shape}')
+        print(f'Backward Pass: Bias Grad Shape: {self._bias_grad.shape}')
+
+        # Clip gradients to avoid NaNs
+        self._weight_grad = np.clip(self._weight_grad, -1e10, 1e10)
+        self._bias_grad = np.clip(self._bias_grad, -1e10, 1e10)
+
+        # Gradient of the loss w.r.t. the input to this layer
+        backprop_grad = upstream_grad.dot(self.weight_.T)
+        backprop_grad = np.clip(backprop_grad, -1e10, 1e10)
+
+        print(f'Backward Pass: Backprop Grad Shape: {backprop_grad.shape}, Backprop Grad: {backprop_grad[:5]}')  # Debugging print
+        return backprop_grad
         # derivative of Cost w.r.t weight
 
         # Add regularization terms for weights
@@ -87,6 +109,8 @@ class ModularLinearLayer:
         lr : float
             Learning rate for the update
         """
+        self.weight_ -= lr * self._weight_grad
+        self.bias_ -= lr * self._bias_grad
 
 
 class TanhLayer:
@@ -97,8 +121,9 @@ class TanhLayer:
     def __init__(self):
         self._prev_result = None
 
-    def __call__(self, X):
-        self._prev_result = np.tanh(X)
+    def __call__(self, input_feats: np.array) -> np.array:
+        self._prev_result = np.tanh(input_feats)
+        print(f'Tanh Activation: Output Shape: {self._prev_result.shape}, Output: {self._prev_result[:5]}')  # Debugging print
         return self._prev_result
 
     def backward(self, upstream_grad):
@@ -117,7 +142,43 @@ class TanhLayer:
 
         """
         # TODO Implement backward pass
-        raise NotImplementedError
+        return upstream_grad * (1 - self._prev_result ** 2)
+
+
+class ReLULayer:
+    def __call__(self, input_feats: np.ndarray) -> np.ndarray:
+        self._prev_result = np.maximum(0, input_feats)
+        print(f'ReLU Activation: Output Shape: {self._prev_result.shape}, Output: {self._prev_result[:5]}')  # Debugging print
+        return self._prev_result
+
+    def backward(self, upstream_grad: np.ndarray) -> np.ndarray:
+        # Clip upstream_grad to prevent invalid values
+        upstream_grad = np.clip(upstream_grad, -1e10, 1e10)
+        result = upstream_grad * (self._prev_result > 0)
+        print(f'ReLU Backward: Result Shape: {result.shape}, Result: {result[:5]}')  # Debugging print
+        return result
+
+
+class SingleLayerPerceptron:
+    def __init__(self, input_size, learning_rate=0.01, epochs=1000):
+        self.weights = np.zeros(input_size + 1)  # +1 for bias
+        self.learning_rate = learning_rate
+        self.epochs = epochs
+
+    @staticmethod
+    def activation_function(x):
+        return 1 if x >= 0 else 0
+
+    def predict(self, inputs):
+        summation = np.dot(inputs, self.weights[1:]) + self.weights[0]
+        return self.activation_function(summation)
+
+    def fit(self, training_inputs, labels):
+        for epoch in range(self.epochs):
+            for inputs, label in zip(training_inputs, labels):
+                prediction = self.predict(inputs)
+                self.weights[1:] += self.learning_rate * (label - prediction) * inputs
+                self.weights[0] += self.learning_rate * (label - prediction)
 
 
 class MLPRegressor(BaseRegressor):
@@ -151,8 +212,9 @@ class MLPRegressor(BaseRegressor):
         self.alpha = alpha
         self.activation = activation
 
-    def fit(self, X: np.array, y: np.array):
-        in_size = X.shape[1]
+    def fit(self, input_feats: np.array, targets: np.array):
+        in_size = input_feats.shape[1]
+        targets = targets.reshape(-1, 1)
 
         self.layers_ = []
         for size in self.hidden_layer_sizes:
@@ -162,6 +224,9 @@ class MLPRegressor(BaseRegressor):
             if self.activation == 'tanh':
                 self.layers_.append(TanhLayer())
 
+            elif self.activation == 'relu':
+                self.layers_.append(ReLULayer())
+
         self.layers_.append(ModularLinearLayer(in_size, 1, self.rng))
 
         # Gradient descent. For each batch...
@@ -169,13 +234,95 @@ class MLPRegressor(BaseRegressor):
             # TODO Implement gradient descent
 
             # Forward pass
+            output = input_feats
+            for layer in self.layers_:
+                output = layer(output)
 
             # Calculate loss and its gradient
+            loss_grad = output - targets
 
             # Backpropagation of gradients
+            for layer in reversed(self.layers_):
+                if isinstance(layer, ModularLinearLayer):
+                    loss_grad = layer.backward(loss_grad, self.alpha)
+                else:
+                    loss_grad = layer.backward(loss_grad)
 
             # Update weights and biases in each layer according to their gradients
-
-            raise NotImplementedError
+            for layer in self.layers_:
+                if isinstance(layer, ModularLinearLayer):
+                    layer.update(self.lr)
 
         return self
+
+    def predict(self, input_feats: np.array):
+        output = input_feats
+        for layer in self.layers_:
+            output = layer(output)
+        return output
+
+
+def softmax(input_feats: np.array) -> np.array:
+    exp_in = np.exp(input_feats - np.max(input_feats, axis=1, keepdims=True))
+    return exp_in / exp_in.sum(axis=1, keepdims=True)
+
+
+def cross_entropy_loss(output, targets):
+    return -np.sum(targets * np.log(output)) / targets.shape[0]
+
+
+class MLPClassifier(BaseClassifier):
+    def __init__(self, hidden_layer_sizes: Sequence[int] = (3, 5, 3), lr: float = 0.01, epochs: int = 100,
+                 random_state: Optional[int] = None, alpha: float = 0.0001, activation: Optional[str] = 'tanh'):
+        self.hidden_layer_sizes = hidden_layer_sizes
+        self.lr = lr
+        self.epochs = epochs
+        self.layers_ = None
+        self.random_state = random_state
+        self.rng = np.random.RandomState(random_state)
+        self.alpha = alpha
+        self.activation = activation
+
+    def fit(self, input_feats: np.array, targets: np.array):
+        in_size = input_feats.shape[1]
+        out_size = targets.shape[1]
+
+        self.layers_ = []
+        for size in self.hidden_layer_sizes:
+            self.layers_.append(ModularLinearLayer(in_size, size, self.rng))
+            in_size = size
+            if self.activation == 'tanh':
+                self.layers_.append(TanhLayer())
+            elif self.activation == 'relu':
+                self.layers_.append(ReLULayer())
+
+        self.layers_.append(ModularLinearLayer(in_size, out_size, self.rng))  # Classification output
+
+        for epoch in range(0, self.epochs):
+            output = input_feats
+            for layer in self.layers_:
+                output = layer(output)
+
+                if output is None:
+                    raise ValueError("Layer output is None, check layer implementations.")
+
+            output = softmax(output)
+            loss_grad = output - targets
+
+            for layer in reversed(self.layers_):
+                if isinstance(layer, ModularLinearLayer):
+                    loss_grad = layer.backward(loss_grad, self.alpha)
+                else:
+                    loss_grad = layer.backward(loss_grad)
+
+            for layer in self.layers_:
+                if isinstance(layer, ModularLinearLayer):
+                    layer.update(self.lr)
+
+        return self
+
+    def predict(self, input_feats):
+        output = input_feats
+        for layer in self.layers_:
+            output = layer(output)
+        return np.argmax(softmax(output), axis=1)
