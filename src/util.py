@@ -4,6 +4,8 @@ import numpy as np
 import pandas as pd
 from pathlib import Path
 
+from pandas import DataFrame
+
 
 # Make train test compatible with Dataframes/Numpy Arrays
 def train_test_split(input_feats: Union[pd.DataFrame, np.ndarray],
@@ -43,14 +45,14 @@ def train_test_split(input_feats: Union[pd.DataFrame, np.ndarray],
         raise ValueError("input_feats and targets must be either pandas DataFrame or NumPy array.")
 
 
-#TODO test this
-def normalize(X, upper_bound=1):
-    X /= np.max(np.abs(X), axis=0)
-    X *= (upper_bound / X.max())
-    return X
+# TODO test this
+def normalize(input_feats, upper_bound=1):
+    input_feats /= np.max(np.abs(input_feats), axis=0)
+    input_feats *= (upper_bound / input_feats.max())
+    return input_feats
 
 
-def make_classification(n_samples: int = 2000, random_state: Optional[int] = None) -> Tuple[pd.DataFrame, np.ndarray]:
+def make_classification(n_samples: int = 2000, random_state: Optional[int] = None) -> tuple[DataFrame, int]:
     rng = np.random.RandomState(random_state)
 
     # Generate (= sample) artificial algorithm training times
@@ -75,18 +77,18 @@ def make_classification(n_samples: int = 2000, random_state: Optional[int] = Non
 def make_regression(n_samples: int = 2000, random_state: Optional[int] = None) -> Tuple[pd.DataFrame, np.ndarray]:
     rng = np.random.RandomState(random_state)
 
-    performance_intercept = 72  #
+    performance_intercept = 72
     performance_slope = 4.9
     training_time = rng.uniform(100, 300, n_samples)
     noisy_training_time = training_time + rng.normal(0, 10, n_samples)
     performances = performance_intercept + performance_slope * training_time + rng.normal(0, training_time / 100)
 
-    def normalize(X, upper_bound=1):
-        X /= np.max(np.abs(X), axis=0)
-        X *= (upper_bound / X.max())
-        return X
+    def _normalize(input_feats, upper_bound=1):
+        input_feats /= np.max(np.abs(input_feats), axis=0)
+        input_feats *= (upper_bound / input_feats.max())
+        return input_feats
 
-    performances = normalize(performances)
+    performances = _normalize(performances)
     data = pd.DataFrame([noisy_training_time], columns=["training_time"])
     return data, performances
 
@@ -135,3 +137,21 @@ def load_data_folders(base_path):
                     except IOError as e:
                         print(f"Error reading file {file_path}: {e}")
     return data, labels, categories
+
+
+def safe_indexing(input_feats, indices, axis=0):
+
+    if isinstance(input_feats, pd.DataFrame):
+        if axis == 0:
+            return input_feats.iloc[indices].values
+        elif axis == 1:
+            return input_feats.iloc[:, indices].values
+    elif isinstance(input_feats, pd.Series):
+        return input_feats.iloc[indices].values
+    elif isinstance(input_feats, np.ndarray):
+        if axis == 0:
+            return input_feats[indices]
+        elif axis == 1:
+            return input_feats[:, indices]
+    else:
+        raise TypeError(f"Input data must be a pandas DataFrame, Series, or a numpy ndarray. Got {type(input_feats)} instead.")
