@@ -2,6 +2,7 @@ import re
 import codecs
 from scipy.sparse import csr_matrix, vstack
 import os
+import numpy as np
 
 
 def tokenize(text):
@@ -101,3 +102,50 @@ def create_label_encoder(labels):
 def encode_labels(labels, encoder):
     """ Convert a list of labels to integers using the provided encoder. """
     return [encoder[label] for label in labels]
+
+
+class StandardScaler:
+
+    """
+        StandardScaler standardizes features by removing the mean and scaling to unit variance.
+
+        Attributes
+        ----------
+        means : np.ndarray
+            The mean values for each feature.
+        stds : np.ndarray
+            The standard deviation values for each feature.
+        """
+    def __init__(self):
+        self.means = None
+        self.stds = None
+
+    @staticmethod
+    def _compute_mean(input_feats: np.ndarray) -> np.ndarray:
+        return np.mean(input_feats, axis=0)
+
+    @staticmethod
+    def _compute_std(input_feats: np.ndarray) -> np.ndarray:
+        return np.std(input_feats, axis=0)
+
+    def fit(self, input_feats: np.ndarray):
+
+        # Computes and stores the means and standard deviations for each feature in the dataset.
+        self.means = self._compute_mean(input_feats)
+        self.stds = self._compute_std(input_feats)
+
+    def transform(self, input_feats: np.ndarray) -> np.ndarray:
+
+        # Transforms the data using the stored means and standard deviations.
+        # Check if scaler has been fitted
+
+        if self.means is None or self.stds is None:
+            raise ValueError("You must fit before transform. Call fit_transform before transform.")
+
+        return (input_feats - self.means) / self.stds
+
+    def fit_transform(self, input_feats: np.ndarray):
+
+        # Fit the scaler to the data and then transform it
+        self.fit(input_feats)
+        return self.transform(input_feats)
