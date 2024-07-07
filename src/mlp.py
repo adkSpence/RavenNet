@@ -13,7 +13,7 @@ from src.base import BaseRegressor, BaseClassifier
 class ModularLinearLayer:
     """
     Modular linear layer of a neural network with L2 regularization term and bias.
-    This layer has its own backward and update function, which are needed for use in a modular MLP.
+    This layer has its own backward and update function, which are needed for use in both modular MLP and CNN.
 
     Attributes:
         in_features: Number of input features
@@ -35,30 +35,30 @@ class ModularLinearLayer:
         self.bias_ = rng.uniform(-scale, scale, out_features)
         self._prev_input = None
 
-    def __call__(self, input_feats: np.array) -> np.array:
+    def __call__(self, input_feats: np.ndarray) -> np.ndarray:
         """
         Forward pass of the layer
         Parameters
         ----------
-        input_feats : np array
-            Input to the layer of shape (batch_size, in_features)
+        input_feats : np.ndarray
+            Input to the layer of shape (batch_size, in_features) for MLP
+            or (batch_size, flattened_features) for CNN
 
         Returns
         -------
-        np array
+        np.ndarray
             Output of the layer of shape (batch_size, out_features)
-
         """
         self._prev_input = input_feats  # Store the input to the layer
         output = input_feats.dot(self.weight_) + self.bias_
 
-        print(f'Forward Pass: Output Shape: {output.shape}, Output: {output[:5]}')  # Debug statement
+        print(f'Forward Pass: Output Shape: {output.shape}, Output: {output[:5]}')
 
         return output
 
     def backward(self, upstream_grad: np.ndarray, alpha: Optional[float] = None) -> np.ndarray:
         """
-        Backward pass of the layer - only needed for Modular MLPs.
+        Backward pass of the layer
         Parameters
         ----------
         upstream_grad : np.ndarray
@@ -70,9 +70,7 @@ class ModularLinearLayer:
         -------
         np.ndarray
             Gradient of the loss w.r.t. the input of the layer
-
         """
-        # TODO Implement backward pass
         print(f'Backward Pass: Upstream Grad Shape: {upstream_grad.shape}')
         print(f'Backward Pass: Prev Input Shape: {self._prev_input.shape}')
 
@@ -90,20 +88,12 @@ class ModularLinearLayer:
         backprop_grad = upstream_grad.dot(self.weight_.T)
         backprop_grad = np.clip(backprop_grad, -1e10, 1e10)
 
-        print(f'Backward Pass: Backprop Grad Shape: {backprop_grad.shape}, Backprop Grad: {backprop_grad[:5]}')  # Debugging print
+        print(f'Backward Pass: Backprop Grad Shape: {backprop_grad.shape}, Backprop Grad: {backprop_grad[:5]}')
         return backprop_grad
-        # derivative of Cost w.r.t weight
-
-        # Add regularization terms for weights
-
-        # derivative of Cost w.r.t bias, sum across rows
-
-        # derivative of Cost w.r.t _prev_input
 
     def update(self, lr: float) -> None:
         """
-        Update the parameters of the layer - only needed for Modular MLPs.
-
+        Update the parameters of the layer
         Parameters
         ----------
         lr : float
@@ -123,7 +113,7 @@ class TanhLayer:
 
     def __call__(self, input_feats: np.array) -> np.array:
         self._prev_result = np.tanh(input_feats)
-        print(f'Tanh Activation: Output Shape: {self._prev_result.shape}, Output: {self._prev_result[:5]}')  # Debugging print
+        print(f'Tanh Activation: Output Shape: {self._prev_result.shape}, Output: {self._prev_result[:5]}')
         return self._prev_result
 
     def backward(self, upstream_grad):
@@ -148,14 +138,14 @@ class TanhLayer:
 class ReLULayer:
     def __call__(self, input_feats: np.ndarray) -> np.ndarray:
         self._prev_result = np.maximum(0, input_feats)
-        print(f'ReLU Activation: Output Shape: {self._prev_result.shape}, Output: {self._prev_result[:5]}')  # Debugging print
+        print(f'ReLU Activation: Output Shape: {self._prev_result.shape}, Output: {self._prev_result[:5]}')
         return self._prev_result
 
     def backward(self, upstream_grad: np.ndarray) -> np.ndarray:
         # Clip upstream_grad to prevent invalid values
         upstream_grad = np.clip(upstream_grad, -1e10, 1e10)
         result = upstream_grad * (self._prev_result > 0)
-        print(f'ReLU Backward: Result Shape: {result.shape}, Result: {result[:5]}')  # Debugging print
+        print(f'ReLU Backward: Result Shape: {result.shape}, Result: {result[:5]}')
         return result
 
 
